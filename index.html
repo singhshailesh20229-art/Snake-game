@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snake Game - Full Touch Control</title>
+
+<style>
+    body {
+        margin: 0;
+        background: #0d0f12;
+        color: white;
+        font-family: Arial;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        user-select: none;
+    }
+
+    h1 {
+        margin-top: 10px;
+        text-shadow: 0 0 10px #00ff88;
+    }
+
+    #scoreboard {
+        display: flex;
+        gap: 30px;
+        font-size: 20px;
+        margin-bottom: 10px;
+    }
+
+    canvas {
+        background: #000;
+        border: 3px solid #00ff88;
+        box-shadow: 0 0 20px #00ff88;
+    }
+
+    /* Touch Buttons */
+    #controls {
+        margin-top: 20px;
+        display: grid;
+        gap: 10px;
+        grid-template-columns: 60px 60px 60px;
+        justify-content: center;
+    }
+
+    .btn {
+        background: #00ff88;
+        padding: 15px;
+        text-align: center;
+        border-radius: 10px;
+        font-size: 22px;
+        font-weight: bold;
+        box-shadow: 0 0 10px #00ff88;
+        cursor: pointer;
+    }
+
+    #gameOverScreen {
+        display: none;
+        position: absolute;
+        top: 40%;
+        text-align: center;
+    }
+</style>
+
+</head>
+<body>
+
+<h1>🐍 Snake Game – FULL Touch Controls</h1>
+
+<div id="scoreboard">
+    <div>Score: <span id="score">0</span></div>
+    <div>High Score: <span id="highScore">0</span></div>
+</div>
+
+<canvas id="game" width="400" height="400"></canvas>
+
+<!-- GAME OVER SCREEN -->
+<div id="gameOverScreen">
+    <h2>Game Over!</h2>
+    <p>Your Score: <span id="finalScore"></span></p>
+    <button onclick="restartGame()">Play Again</button>
+</div>
+
+<!-- TOUCH ARROWS -->
+<div id="controls">
+    <div></div>
+    <div class="btn" id="up">▲</div>
+    <div></div>
+
+    <div class="btn" id="left">◀</div>
+    <div></div>
+    <div class="btn" id="right">▶</div>
+
+    <div></div>
+    <div class="btn" id="down">▼</div>
+    <div></div>
+</div>
+
+<script>
+// Setup
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let box = 20;
+let score = 0;
+
+let speed = 200;
+let minSpeed = 120;
+let speedDrop = 2;
+
+let highScore = localStorage.getItem("highScore") || 0;
+document.getElementById("highScore").innerText = highScore;
+
+let snake = [{ x: 10*box, y: 10*box }];
+let direction = "RIGHT";
+
+let food = randomFood();
+
+// =================== KEYBOARD ===================
+document.addEventListener("keydown", e => {
+    if (e.key === "ArrowUp" && direction !== "DOWN") direction = "UP";
+    if (e.key === "ArrowDown" && direction !== "UP") direction = "DOWN";
+    if (e.key === "ArrowLeft" && direction !== "RIGHT") direction = "LEFT";
+    if (e.key === "ArrowRight" && direction !== "LEFT") direction = "RIGHT";
+});
+
+// =================== BUTTON CONTROLS ===================
+document.getElementById("up").onclick = () => { if (direction !== "DOWN") direction = "UP"; };
+document.getElementById("down").onclick = () => { if (direction !== "UP") direction = "DOWN"; };
+document.getElementById("left").onclick = () => { if (direction !== "RIGHT") direction = "LEFT"; };
+document.getElementById("right").onclick = () => { if (direction !== "LEFT") direction = "RIGHT"; };
+
+// =================== SWIPE CONTROLS ===================
+let startX, startY;
+
+document.addEventListener("touchstart", e => {
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+});
+
+document.addEventListener("touchmove", e => {
+    let dx = e.touches[0].clientX - startX;
+    let dy = e.touches[0].clientY - startY;
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+        if (dx > 20 && direction !== "LEFT") direction = "RIGHT";
+        if (dx < -20 && direction !== "RIGHT") direction = "LEFT";
+    } else {
+        if (dy > 20 && direction !== "UP") direction = "DOWN";
+        if (dy < -20 && direction !== "DOWN") direction = "UP";
+    }
+});
+
+// =================== SCREEN TOUCH CONTROL ===================
+canvas.addEventListener("click", function(e) {
+    let rect = canvas.getBoundingClientRect();
+
+    let x = e.clientX - rect.left;
+    let y = e.clientY - rect.top;
+
+    // Tap TOP side
+    if (y < 150 && direction !== "DOWN") direction = "UP";
+
+    // Tap BOTTOM
+    else if (y > 250 && direction !== "UP") direction = "DOWN";
+
+    // Tap LEFT
+    else if (x < 150 && direction !== "RIGHT") direction = "LEFT";
+
+    // Tap RIGHT
+    else if (x > 250 && direction !== "LEFT") direction = "RIGHT";
+});
+
+// =================== RANDOM FOOD ===================
+function randomFood() {
+    return {
+        x: Math.floor(Math.random()*20)*box,
+        y: Math.floor(Math.random()*20)*box
+    };
+}
+
+// =================== GAME LOOP ===================
+function draw() {
+    ctx.clearRect(0,0,400,400);
+
+    ctx.fillStyle = "red";
+    ctx.fillRect(food.x, food.y, box, box);
+
+    ctx.fillStyle = "#00ff88";
+    snake.forEach(s => ctx.fillRect(s.x, s.y, box, box));
+
+    let headX = snake[0].x;
+    let headY = snake[0].y;
+
+    if (direction === "UP") headY -= box;
+    if (direction === "DOWN") headY += box;
+    if (direction === "LEFT") headX -= box;
+    if (direction === "RIGHT") headX += box;
+
+    if (headX === food.x && headY === food.y) {
+        score++;
+        document.getElementById("score").innerText = score;
+
+        if (speed > minSpeed) speed -= speedDrop;
+
+        food = randomFood();
+    } else {
+        snake.pop();
+    }
+
+    let newHead = { x: headX, y: headY };
+
+    if (
+        headX < 0 || headX >= 400 ||
+        headY < 0 || headY >= 400 ||
+        snake.some(p => p.x === headX && p.y === headY)
+    ) {
+        gameOver();
+        return;
+    }
+
+    snake.unshift(newHead);
+    game = setTimeout(draw, speed);
+}
+
+// =================== GAME OVER ===================
+function gameOver() {
+    clearTimeout(game);
+
+    document.getElementById("finalScore").innerText = score;
+
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem("highScore", highScore);
+        document.getElementById("highScore").innerText = highScore;
+    }
+
+    document.getElementById("gameOverScreen").style.display = "block";
+}
+
+// =================== RESTART ===================
+function restartGame() {
+    score = 0;
+    speed = 200;
+    snake = [{ x: 10*box, y: 10*box }];
+    direction = "RIGHT";
+    food = randomFood();
+    document.getElementById("score").innerText = 0;
+    document.getElementById("gameOverScreen").style.display = "none";
+    draw();
+}
+
+draw();
+</script>
+
+</body>
+</html>
